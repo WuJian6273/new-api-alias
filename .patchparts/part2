@@ -1,0 +1,355 @@
++		"remark":         row.Remark,
++		"updated_at":     common.GetTimestamp(),
++	}
++	result := DB.Model(&TaskModelAlias{}).Where("id = ?", row.Id).Updates(updates)
++	if result.Error != nil {
++		return result.Error
++	}
++	if result.RowsAffected == 0 {
++		return errors.New("task model alias not found")
++	}
++	row.Alias = alias
++	row.PluginKey = pluginKey
++	row.DeclaredModel = declared
++	rebuildTaskAliasView()
++	BumpSyncTopic(SyncTopicPlugins)
++	return nil
++}
++
++func DeleteTaskModelAlias(id int64) error {
++	result := DB.Delete(&TaskModelAlias{}, id)
++	if result.Error != nil {
++		return result.Error
++	}
++	if result.RowsAffected == 0 {
++		return errors.New("task model alias not found")
++	}
++	rebuildTaskAliasView()
++	BumpSyncTopic(SyncTopicPlugins)
++	return nil
++}
+diff --git a/relay/channel/task/jsplugin/adaptor.go b/relay/channel/task/jsplugin/adaptor.go
+--- a/relay/channel/task/jsplugin/adaptor.go
++++ b/relay/channel/task/jsplugin/adaptor.go
+@@ -191,7 +191,27 @@
+ func (a *TaskAdaptor) EstimateBillingValidated(c *gin.Context, info *relaycommon.RelayInfo) (map[string]float64, error) {
+ 	usageContext := a.submitContext(c, info)
+ 	usageContext["usagePurpose"] = "billing_ratios"
+-	return a.usageRatios(c.Request.Context(), []string{info.UpstreamModelName, info.OriginModelName}, "extractUsage", usageContext)
++	return a.usageRatios(c.Request.Context(), a.usageModelCandidates(info.OriginModelName, info.UpstreamModelName), "extractUsage", usageContext)
++}
++
++// usageModelCandidates orders the names a usage profile may be declared under:
++// the plugin-declared model a global alias resolves to, the final upstream
++// model, then the client-facing model.
++func (a *TaskAdaptor) usageModelCandidates(originModel, upstreamModel string) []string {
++	candidates := make([]string, 0, 3)
++	if declared := model.ResolveTaskModelDeclared(a.plugin.Meta.Key, originModel); declared != "" && declared != originModel {
++		candidates = append(candidates, declared)
++	}
++	if upstreamModel != "" {
++		candidates = append(candidates, upstreamModel)
++	}
++	if originModel != "" && originModel != upstreamModel {
++		candidates = append(candidates, originModel)
++	}
++	if len(candidates) == 0 && originModel != "" {
++		candidates = append(candidates, originModel)
++	}
++	return candidates
+ }
+ 
+ func (a *TaskAdaptor) ExtractUsageFacts(c *gin.Context, info *relaycommon.RelayInfo) map[string]any {
+@@ -220,7 +240,7 @@
+ 	if facts == nil {
+ 		return nil, nil
+ 	}
+-	validated, _, err := a.validatedUsageRatios(facts, info.UpstreamModelName, info.OriginModelName)
++	validated, _, err := a.validatedUsageRatios(facts, a.usageModelCandidates(info.OriginModelName, info.UpstreamModelName)...)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+@@ -235,7 +255,7 @@
+ 	if err := common.Unmarshal(taskData, &data); err != nil {
+ 		data = string(taskData)
+ 	}
+-	ratios, err := a.usageRatios(context.Background(), []string{info.UpstreamModelName, info.OriginModelName}, "extractUsageOnSubmit", a.submitContext(nil, info), data)
++	ratios, err := a.usageRatios(context.Background(), a.usageModelCandidates(info.OriginModelName, info.UpstreamModelName), "extractUsageOnSubmit", a.submitContext(nil, info), data)
+ 	if err != nil {
+ 		a.logRejectedUsage("extractUsageOnSubmit", err)
+ 		return nil
+@@ -255,7 +275,7 @@
+ 		a.applyCompletionUsageFacts(result, facts)
+ 		return 0
+ 	}
+-	a.applyCompletionUsageFacts(result, facts, task.Properties.UpstreamModelName, task.Properties.OriginModelName)
++	a.applyCompletionUsageFacts(result, facts, a.usageModelCandidates(task.Properties.OriginModelName, task.Properties.UpstreamModelName)...)
+ 	return 0
+ }
+ 
+@@ -644,7 +664,7 @@
+ 		return response, nil
+ 	}
+ 	if rejected == nil {
+-		rejected = a.applyCompletionUsageFacts(immediate, facts, info.UpstreamModelName, info.OriginModelName)
++		rejected = a.applyCompletionUsageFacts(immediate, facts, a.usageModelCandidates(info.OriginModelName, info.UpstreamModelName)...)
+ 	}
+ 	if rejected != nil {
+ 		logger.LogWarn(c, common.LogText("task plugin %s completion usage rejected; retaining reserved quota: %v", a.plugin.Meta.Key, rejected))
+@@ -909,7 +929,7 @@
+ 			if hookErr == nil && rejected == nil {
+ 				upstreamModel, _ := itemCtx["upstreamModel"].(string)
+ 				originModel, _ := itemCtx["model"].(string)
+-				a.applyCompletionUsageFacts(&info, facts, upstreamModel, originModel)
++				a.applyCompletionUsageFacts(&info, facts, a.usageModelCandidates(originModel, upstreamModel)...)
+ 			}
+ 		}
+ 		results[item.TaskID] = &service.BatchTaskResult{TaskInfo: info, Action: item.Action, SubmitTime: item.SubmitTime, StartTime: item.StartTime, FinishTime: item.FinishTime, Data: item.Data}
+@@ -976,7 +996,7 @@
+ 		if hookErr == nil && rejected == nil {
+ 			upstreamModel, _ := ctx["upstreamModel"].(string)
+ 			originModel, _ := ctx["model"].(string)
+-			a.applyCompletionUsageFacts(result, facts, upstreamModel, originModel)
++			a.applyCompletionUsageFacts(result, facts, a.usageModelCandidates(originModel, upstreamModel)...)
+ 		}
+ 	}
+ 	taskStatus := model.TaskStatus(result.Status)
+diff --git a/relay/helper/model_mapped.go b/relay/helper/model_mapped.go
+--- a/relay/helper/model_mapped.go
++++ b/relay/helper/model_mapped.go
+@@ -27,6 +27,10 @@
+ 
+ 		// 支持链式模型重定向，最终使用链尾的模型
+ 		currentModel := info.OriginModelName
++		if declaredModel := c.GetString("resolved_task_declared_model"); declaredModel != "" && info.UpstreamModelName == declaredModel {
++			currentModel = declaredModel
++		}
++		startModel := currentModel
+ 		visitedModels := map[string]bool{
+ 			currentModel: true,
+ 		}
+@@ -40,7 +44,7 @@
+ 				// 模型重定向循环检测，避免无限循环
+ 				if visitedModels[mappedModel] {
+ 					if mappedModel == currentModel {
+-						if currentModel == info.OriginModelName {
++						if currentModel == startModel {
+ 							info.IsModelMapped = false
+ 							return nil
+ 						}
+diff --git a/relay/relay_task.go b/relay/relay_task.go
+--- a/relay/relay_task.go
++++ b/relay/relay_task.go
+@@ -291,8 +291,12 @@
+ 	// synthesis happens after validate and cannot move; skip the late block
+ 	// when early mapping ran so a chain is never applied twice.
+ 	mappedBeforeValidate := info.OriginModelName != ""
++	declaredModel := c.GetString("resolved_task_declared_model")
+ 	if mappedBeforeValidate {
+ 		info.UpstreamModelName = info.OriginModelName
++		if declaredModel != "" {
++			info.UpstreamModelName = declaredModel
++		}
+ 		if err := helper.ModelMappedHelper(c, info, nil); err != nil {
+ 			return nil, service.TaskErrorWrapperLocal(err, "model_mapping_failed", http.StatusBadRequest)
+ 		}
+@@ -310,6 +314,9 @@
+ 	if !mappedBeforeValidate {
+ 		info.OriginModelName = modelName
+ 		info.UpstreamModelName = modelName
++		if declaredModel != "" {
++			info.UpstreamModelName = declaredModel
++		}
+ 		if err := helper.ModelMappedHelper(c, info, nil); err != nil {
+ 			return nil, service.TaskErrorWrapperLocal(err, "model_mapping_failed", http.StatusBadRequest)
+ 		}
+@@ -327,7 +334,7 @@
+ 	if pinnedPlugin.Plugin != nil {
+ 		pluginKey = pinnedPlugin.Plugin.Meta.Key
+ 	}
+-	exprStr, overridden, exists := billing_setting.ResolveTaskBillingExpr(pluginKey, modelName, info.UpstreamModelName)
++	exprStr, overridden, exists := billing_setting.ResolveTaskBillingExpr(pluginKey, modelName, info.UpstreamModelName, declaredModel)
+ 	useTiered := exists || billing_setting.GetBillingMode(modelName) == billing_setting.BillingModeTieredExpr
+ 	// A plugin that also relays the model charges its chat requests with the
+ 	// model-level price. Its tasks share only a per-call price or a usage
+@@ -347,7 +354,7 @@
+ 		}
+ 		sharedModel := pinnedPlugin.Generation.SharedModel(modelName) || pinnedPlugin.Generation.SharedModel(info.UpstreamModelName)
+ 		if sharedModel && pinnedPlugin.Plugin != nil {
+-			schema, _ := pinnedPlugin.Plugin.Meta.UsageForModels(info.UpstreamModelName, modelName)
++			schema, _ := pinnedPlugin.Plugin.Meta.UsageForModels(declaredModel, info.UpstreamModelName, modelName)
+ 			if !billing_setting.TaskExprCompatible(exprStr, schema) {
+ 				return nil, service.TaskErrorWrapper(fmt.Errorf("task model %s pricing is not configured for plugin %s", modelName, pluginKey), "model_price_error", http.StatusBadRequest, common.UpstreamAddresses(c)...)
+ 			}
+diff --git a/router/api-router.go b/router/api-router.go
+--- a/router/api-router.go
++++ b/router/api-router.go
+@@ -277,6 +277,14 @@
+ 			taskPluginRoute.POST("/:key/dryrun", controller.DryRunTaskPlugin)
+ 			taskPluginRoute.DELETE("/:key/versions/:version", controller.DeleteTaskPluginVersion)
+ 		}
++		taskModelAliasRoute := apiRouter.Group("/task_model_alias")
++		taskModelAliasRoute.Use(middleware.RootAuth())
++		{
++			taskModelAliasRoute.GET("", controller.ListTaskModelAliases)
++			taskModelAliasRoute.POST("", controller.CreateTaskModelAlias)
++			taskModelAliasRoute.PUT("/:id", controller.UpdateTaskModelAlias)
++			taskModelAliasRoute.DELETE("/:id", controller.DeleteTaskModelAlias)
++		}
+ 		handlePermissionRoute(apiRouter.Group("", middleware.AdminAuth()), http.MethodGet, "/task_plugin_options", authz.TaskPluginBind, controller.GetTaskPluginOptions)
+ 		// Channel editors read the instances to bind them; changing them is
+ 		// plugin management, as installing a plugin is.
+diff --git a/setting/billing_setting/tiered_billing.go b/setting/billing_setting/tiered_billing.go
+--- a/setting/billing_setting/tiered_billing.go
++++ b/setting/billing_setting/tiered_billing.go
+@@ -106,25 +106,36 @@
+ 
+ // ResolveTaskBillingExpr selects the executing plugin's override before the
+ // model expression, retaining the model alias fallback and explicit modes.
+-// overridden reports that the expression is the plugin's own price.
+-func ResolveTaskBillingExpr(pluginKey, model, mappedModel string) (expression string, overridden, ok bool) {
++// extraModels are additional identities of the request in lookup order, such
++// as the plugin-declared model a global alias resolves to. overridden reports
++// that the expression is the plugin's own price.
++func ResolveTaskBillingExpr(pluginKey, model, mappedModel string, extraModels ...string) (expression string, overridden, ok bool) {
++	candidates := make([]string, 0, len(extraModels)+2)
++	candidates = append(candidates, model)
++	for _, extra := range extraModels {
++		if extra != "" && extra != model {
++			candidates = append(candidates, extra)
++		}
++	}
++	if mappedModel != "" && mappedModel != model {
++		candidates = append(candidates, mappedModel)
++	}
+ 	if pluginKey != "" {
+-		if expr, found := GetPluginBillingExpr(pluginKey, model); found {
+-			return expr, true, true
+-		}
+-		if mappedModel != "" && mappedModel != model {
+-			if expr, found := GetPluginBillingExpr(pluginKey, mappedModel); found {
++		for _, candidate := range candidates {
++			if expr, found := GetPluginBillingExpr(pluginKey, candidate); found {
+ 				return expr, true, true
+ 			}
+ 		}
+ 	}
+-	if GetBillingMode(model) == BillingModeTieredExpr {
+-		expression, ok = GetBillingExpr(model)
++	for index, candidate := range candidates {
++		if GetBillingMode(candidate) != BillingModeTieredExpr {
++			continue
++		}
++		expression, ok = GetBillingExpr(candidate)
++		if index > 0 {
++			ok = ok && strings.TrimSpace(expression) != ""
++		}
+ 		return expression, false, ok
+-	}
+-	if mappedModel != "" && mappedModel != model && GetBillingMode(mappedModel) == BillingModeTieredExpr {
+-		expression, ok = GetBillingExpr(mappedModel)
+-		return expression, false, ok && strings.TrimSpace(expression) != ""
+ 	}
+ 	return "", false, false
+ }
+--- /dev/null
++++ b/web/src/features/task-model-aliases/api.ts
+@@ -0,0 +1,76 @@
++/*
++Copyright (C) 2023-2026 QuantumNous
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU Affero General Public License as
++published by the Free Software Foundation, either version 3 of the
++License, or (at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
++GNU Affero General Public License for more details.
++
++You should have received a copy of the GNU Affero General Public License
++along with this program. If not, see <https://www.gnu.org/licenses/>.
++
++For commercial licensing, please contact support@quantumnous.com
++*/
++import { api, type ApiRequestConfig } from '@/lib/api'
++import { createServerError } from '@/lib/server-error-message'
++
++import type { TaskModelAlias, TaskModelAliasPayload } from './types'
++
++export const TASK_MODEL_ALIASES_QUERY_KEY = ['task-model-aliases'] as const
++
++type ApiResponse<T> = {
++  success: boolean
++  message: string
++  data: T
++}
++
++const mutationConfig: ApiRequestConfig = {
++  skipBusinessError: true,
++  skipErrorHandler: true,
++}
++
++function requireSuccess<T>(response: ApiResponse<T>): T {
++  if (!response.success) throw createServerError(response)
++  return response.data
++}
++
++export async function listTaskModelAliases() {
++  const response = await api.get<ApiResponse<TaskModelAlias[]>>(
++    '/api/task_model_alias'
++  )
++  return requireSuccess(response.data)
++}
++
++export async function createTaskModelAlias(payload: TaskModelAliasPayload) {
++  const response = await api.post<ApiResponse<TaskModelAlias>>(
++    '/api/task_model_alias',
++    payload,
++    mutationConfig
++  )
++  return requireSuccess(response.data)
++}
++
++export async function updateTaskModelAlias(
++  id: number,
++  payload: TaskModelAliasPayload
++) {
++  const response = await api.put<ApiResponse<TaskModelAlias>>(
++    `/api/task_model_alias/${id}`,
++    payload,
++    mutationConfig
++  )
++  return requireSuccess(response.data)
++}
++
++export async function deleteTaskModelAlias(id: number) {
++  const response = await api.delete<ApiResponse<unknown>>(
++    `/api/task_model_alias/${id}`,
++    mutationConfig
++  )
++  return requireSuccess(response.data)
++}
+--- /dev/null
++++ b/web/src/features/task-model-aliases/components/alias-dialog.tsx
+@@ -0,0 +1,251 @@
++/*
++Copyright (C) 2023-2026 QuantumNous
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU Affero General Public License as
++published by the Free Software Foundation, either version 3 of the
++License, or (at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
++GNU Affero General Public License for more details.
++
++You should have received a copy of the GNU Affero General Public License
++along with this program. If not, see <https://www.gnu.org/licenses/>.
++
++For commercial licensing, please contact support@quantumnous.com
++*/
++
