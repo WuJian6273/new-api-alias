@@ -1,0 +1,176 @@
++along with this program. If not, see <https://www.gnu.org/licenses/>.
++
++For commercial licensing, please contact support@quantumnous.com
++*/
++export type TaskModelAlias = {
++  id: number
++  alias: string
++  plugin_key: string
++  declared_model: string
++  enabled: boolean
++  remark: string
++  created_at: number
++  updated_at: number
++}
++
++export type TaskModelAliasPayload = {
++  alias: string
++  plugin_key: string
++  declared_model: string
++  enabled: boolean
++  remark: string
++}
+diff --git a/web/src/hooks/use-sidebar-data.ts b/web/src/hooks/use-sidebar-data.ts
+--- a/web/src/hooks/use-sidebar-data.ts
++++ b/web/src/hooks/use-sidebar-data.ts
+@@ -32,6 +32,7 @@
+   ServerCog,
+   Settings,
+   ShieldCheck,
++  Tags,
+   Ticket,
+   User,
+   Users,
+@@ -171,6 +172,12 @@
+             requiredRole: ROLE.SUPER_ADMIN,
+           },
+           {
++            title: t('Model Aliases'),
++            url: '/task-model-aliases',
++            icon: Tags,
++            requiredRole: ROLE.SUPER_ADMIN,
++          },
++          {
+             title: t('Request processing'),
+             url: '/request-processing',
+             icon: Workflow,
+diff --git a/web/src/i18n/locales/en.json b/web/src/i18n/locales/en.json
+--- a/web/src/i18n/locales/en.json
++++ b/web/src/i18n/locales/en.json
+@@ -2987,7 +2987,7 @@
+     "footer.columns.related.links.oneApi": "One API",
+     "footer.columns.related.title": "Related Projects",
+     "footer.defaultCopyright": "All rights reserved.",
+-    "footer.new\u0061pi.projectAttributionSuffix": "All rights reserved. Designed and developed by the project contributors.",
++    "footer.newapi.projectAttributionSuffix": "All rights reserved. Designed and developed by the project contributors.",
+     "For a stronger password": "For a stronger password",
+     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.",
+     "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment": "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment",
+@@ -7833,6 +7833,34 @@
+     "Zhipu": "Zhipu",
+     "Zhipu GLM": "Zhipu GLM",
+     "Zhipu V4": "Zhipu V4",
+-    "Zoom": "Zoom"
++    "Zoom": "Zoom",
++    "Model Aliases": "Model Aliases",
++    "Add alias": "Add alias",
++    "Edit alias": "Edit alias",
++    "Alias created": "Alias created",
++    "Alias updated": "Alias updated",
++    "Alias deleted": "Alias deleted",
++    "Bind a local model name to a task plugin model. Channels then map the plugin model to the upstream model name.": "Bind a local model name to a task plugin model. Channels then map the plugin model to the upstream model name.",
++    "Bind a local model name to a task plugin model. Requests use the local name, while channels map the plugin model to each upstream model name.": "Bind a local model name to a task plugin model. Requests use the local name, while channels map the plugin model to each upstream model name.",
++    "Local model name": "Local model name",
++    "Plugin model": "Plugin model",
++    "Select a plugin": "Select a plugin",
++    "Select a plugin model": "Select a plugin model",
++    "Alias is required": "Alias is required",
++    "No model aliases yet": "No model aliases yet",
++    "Add a local model name bound to a task plugin model, then map it to the upstream model name in the channel.": "Add a local model name bound to a task plugin model, then map it to the upstream model name in the channel.",
++    "Edit {{alias}}": "Edit {{alias}}",
++    "Delete {{alias}}": "Delete {{alias}}",
++    "Delete model alias?": "Delete model alias?",
++    "The alias \"{{alias}}\" will be removed. Requests using it will fail.": "The alias \"{{alias}}\" will be removed. Requests using it will fail.",
++    "alias is required": "Alias is required",
++    "plugin_key and declared_model are required": "Plugin and plugin model are required",
++    "task plugin registry is unavailable": "Task plugin registry is unavailable",
++    "alias cannot be a plugin-declared model name": "Alias cannot be a plugin-declared model name",
++    "task plugin not found or not enabled": "Task plugin not found or not enabled",
++    "declared_model is not declared by the selected plugin": "Plugin model is not declared by the selected plugin",
++    "alias already exists": "Alias already exists",
++    "task model alias not found": "Task model alias not found",
++    "invalid alias id": "Invalid alias ID"
+   }
+ }
+diff --git a/web/src/i18n/locales/fr.json b/web/src/i18n/locales/fr.json
+--- a/web/src/i18n/locales/fr.json
++++ b/web/src/i18n/locales/fr.json
+@@ -2987,7 +2987,7 @@
+     "footer.columns.related.links.oneApi": "One API",
+     "footer.columns.related.title": "Projets liés",
+     "footer.defaultCopyright": "Tous droits réservés.",
+-    "footer.new\u0061pi.projectAttributionSuffix": "Tous droits réservés. Conçu et développé par les contributeurs du projet.",
++    "footer.newapi.projectAttributionSuffix": "Tous droits réservés. Conçu et développé par les contributeurs du projet.",
+     "For a stronger password": "Pour un mot de passe plus robuste",
+     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "Pour les canaux personnalisés avancés, ceci ne s’applique qu’aux routes /v1/responses sans conversion de protocole.",
+     "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment": "Pour les canaux ajoutés après le 10 mai 2025, pas besoin de supprimer \".\" des noms de modèles lors du déploiement",
+@@ -7833,6 +7833,34 @@
+     "Zhipu": "Zhipu",
+     "Zhipu GLM": "Zhipu GLM",
+     "Zhipu V4": "Zhipu V4",
+-    "Zoom": "Zoom"
++    "Zoom": "Zoom",
++    "Model Aliases": "Alias de modèles",
++    "Add alias": "Ajouter un alias",
++    "Edit alias": "Modifier l'alias",
++    "Alias created": "Alias créé",
++    "Alias updated": "Alias mis à jour",
++    "Alias deleted": "Alias supprimé",
++    "Bind a local model name to a task plugin model. Channels then map the plugin model to the upstream model name.": "Associez un nom de modèle local à un modèle de plugin de tâche. Les canaux associent ensuite le modèle du plugin au nom du modèle amont.",
++    "Bind a local model name to a task plugin model. Requests use the local name, while channels map the plugin model to each upstream model name.": "Associez un nom de modèle local à un modèle de plugin de tâche. Les requêtes utilisent le nom local, tandis que les canaux associent le modèle du plugin au nom de chaque modèle amont.",
++    "Local model name": "Nom du modèle local",
++    "Plugin model": "Modèle du plugin",
++    "Select a plugin": "Sélectionner un plugin",
++    "Select a plugin model": "Sélectionner un modèle de plugin",
++    "Alias is required": "L'alias est obligatoire",
++    "No model aliases yet": "Aucun alias de modèle pour le moment",
++    "Add a local model name bound to a task plugin model, then map it to the upstream model name in the channel.": "Ajoutez un nom de modèle local associé à un modèle de plugin de tâche, puis associez-le au nom du modèle amont dans le canal.",
++    "Edit {{alias}}": "Modifier {{alias}}",
++    "Delete {{alias}}": "Supprimer {{alias}}",
++    "Delete model alias?": "Supprimer l'alias de modèle ?",
++    "The alias \"{{alias}}\" will be removed. Requests using it will fail.": "L'alias « {{alias}} » sera supprimé. Les requêtes qui l'utilisent échoueront.",
++    "alias is required": "L'alias est obligatoire",
++    "plugin_key and declared_model are required": "Le plugin et le modèle du plugin sont obligatoires",
++    "task plugin registry is unavailable": "Le registre des plugins de tâche est indisponible",
++    "alias cannot be a plugin-declared model name": "L'alias ne peut pas être un nom de modèle déclaré par un plugin",
++    "task plugin not found or not enabled": "Plugin de tâche introuvable ou désactivé",
++    "declared_model is not declared by the selected plugin": "Le modèle du plugin n'est pas déclaré par le plugin sélectionné",
++    "alias already exists": "L'alias existe déjà",
++    "task model alias not found": "Alias de modèle introuvable",
++    "invalid alias id": "ID d'alias invalide"
+   }
+ }
+diff --git a/web/src/i18n/locales/ja.json b/web/src/i18n/locales/ja.json
+--- a/web/src/i18n/locales/ja.json
++++ b/web/src/i18n/locales/ja.json
+@@ -2987,7 +2987,7 @@
+     "footer.columns.related.links.oneApi": "1つのAPI",
+     "footer.columns.related.title": "関連プロジェクト",
+     "footer.defaultCopyright": "すべての権利を留保します。",
+-    "footer.new\u0061pi.projectAttributionSuffix": "すべての権利を留保します。プロジェクトコントリビューターにより設計・開発されています。",
++    "footer.newapi.projectAttributionSuffix": "すべての権利を留保します。プロジェクトコントリビューターにより設計・開発されています。",
+     "For a stronger password": "より強いパスワードにするには",
+     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "高度なカスタムチャネルでは、プロトコル変換を行わない /v1/responses ルートにのみ適用されます。",
+     "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment": "2025 年 5 月 10 日以降に追加されたチャネルの場合、デプロイ時にモデル名から「.」を削除する必要はありません",
+@@ -7833,6 +7833,34 @@
+     "Zhipu": "Zhipu",
+     "Zhipu GLM": "Zhipu GLM",
+     "Zhipu V4": "Zhipu V 4",
+-    "Zoom": "ズーム"
++    "Zoom": "ズーム",
++    "Model Aliases": "モデルエイリアス",
++    "Add alias": "エイリアスを追加",
++    "Edit alias": "エイリアスを編集",
++    "Alias created": "エイリアスを作成しました",
++    "Alias updated": "エイリアスを更新しました",
++    "Alias deleted": "エイリアスを削除しました",
++    "Bind a local model name to a task plugin model. Channels then map the plugin model to the upstream model name.": "ローカルモデル名をタスクプラグインのモデルにバインドします。その後、チャネルがプラグインモデルを上流モデル名にマッピングします。",
++    "Bind a local model name to a task plugin model. Requests use the local name, while channels map the plugin model to each upstream model name.": "ローカルモデル名をタスクプラグインのモデルにバインドします。リクエストはローカル名を使用し、チャネルがプラグインモデルを各上流モデル名にマッピングします。",
++    "Local model name": "ローカルモデル名",
++    "Plugin model": "プラグインモデル",
++    "Select a plugin": "プラグインを選択",
++    "Select a plugin model": "プラグインモデルを選択",
++    "Alias is required": "エイリアスは必須です",
++    "No model aliases yet": "モデルエイリアスはまだありません",
++    "Add a local model name bound to a task plugin model, then map it to the upstream model name in the channel.": "タスクプラグインのモデルにバインドしたローカルモデル名を追加し、チャンネルで上流モデル名にマッピングしてください。",
++    "Edit {{alias}}": "{{alias}} を編集",
