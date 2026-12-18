@@ -1,0 +1,174 @@
++    "Delete {{alias}}": "{{alias}} を削除",
++    "Delete model alias?": "モデルエイリアスを削除しますか？",
++    "The alias \"{{alias}}\" will be removed. Requests using it will fail.": "エイリアス「{{alias}}」が削除されます。これを使用するリクエストは失敗します。",
++    "alias is required": "エイリアスは必須です",
++    "plugin_key and declared_model are required": "プラグインとプラグインモデルは必須です",
++    "task plugin registry is unavailable": "タスクプラグインレジストリを利用できません",
++    "alias cannot be a plugin-declared model name": "エイリアスはプラグインが宣言したモデル名にできません",
++    "task plugin not found or not enabled": "タスクプラグインが見つからないか有効になっていません",
++    "declared_model is not declared by the selected plugin": "プラグインモデルは選択したプラグインによって宣言されていません",
++    "alias already exists": "エイリアスは既に存在します",
++    "task model alias not found": "モデルエイリアスが見つかりません",
++    "invalid alias id": "無効なエイリアス ID"
+   }
+ }
+diff --git a/web/src/i18n/locales/ru.json b/web/src/i18n/locales/ru.json
+--- a/web/src/i18n/locales/ru.json
++++ b/web/src/i18n/locales/ru.json
+@@ -2987,7 +2987,7 @@
+     "footer.columns.related.links.oneApi": "Один API",
+     "footer.columns.related.title": "Связанные проекты",
+     "footer.defaultCopyright": "Все права защищены.",
+-    "footer.new\u0061pi.projectAttributionSuffix": "Все права защищены. Разработано участниками проекта.",
++    "footer.newapi.projectAttributionSuffix": "Все права защищены. Разработано участниками проекта.",
+     "For a stronger password": "Чтобы сделать пароль надёжнее",
+     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "Для расширенных пользовательских каналов это действует только для маршрутов /v1/responses без преобразования протокола.",
+     "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment": "Для каналов, добавленных после 10 мая 2025 г., не нужно удалять \".\" из имён моделей при развёртывании",
+@@ -7833,6 +7833,34 @@
+     "Zhipu": "Zhipu",
+     "Zhipu GLM": "Zhipu GLM",
+     "Zhipu V4": "Zhipu V4",
+-    "Zoom": "Zoom"
++    "Zoom": "Zoom",
++    "Model Aliases": "Псевдонимы моделей",
++    "Add alias": "Добавить псевдоним",
++    "Edit alias": "Изменить псевдоним",
++    "Alias created": "Псевдоним создан",
++    "Alias updated": "Псевдоним обновлён",
++    "Alias deleted": "Псевдоним удалён",
++    "Bind a local model name to a task plugin model. Channels then map the plugin model to the upstream model name.": "Привяжите локальное имя модели к модели плагина задач. Затем каналы сопоставляют модель плагина с именем вышестоящей модели.",
++    "Bind a local model name to a task plugin model. Requests use the local name, while channels map the plugin model to each upstream model name.": "Привяжите локальное имя модели к модели плагина задач. Запросы используют локальное имя, а каналы сопоставляют модель плагина с именем каждой вышестоящей модели.",
++    "Local model name": "Локальное имя модели",
++    "Plugin model": "Модель плагина",
++    "Select a plugin": "Выберите плагин",
++    "Select a plugin model": "Выберите модель плагина",
++    "Alias is required": "Требуется псевдоним",
++    "No model aliases yet": "Псевдонимов моделей пока нет",
++    "Add a local model name bound to a task plugin model, then map it to the upstream model name in the channel.": "Добавьте локальное имя модели, привязанное к модели плагина задач, затем сопоставьте его с именем вышестоящей модели в канале.",
++    "Edit {{alias}}": "Изменить {{alias}}",
++    "Delete {{alias}}": "Удалить {{alias}}",
++    "Delete model alias?": "Удалить псевдоним модели?",
++    "The alias \"{{alias}}\" will be removed. Requests using it will fail.": "Псевдоним «{{alias}}» будет удалён. Запросы с его использованием завершатся ошибкой.",
++    "alias is required": "Требуется псевдоним",
++    "plugin_key and declared_model are required": "Требуются плагин и модель плагина",
++    "task plugin registry is unavailable": "Реестр плагинов задач недоступен",
++    "alias cannot be a plugin-declared model name": "Псевдоним не может совпадать с объявленным плагином именем модели",
++    "task plugin not found or not enabled": "Плагин задач не найден или отключён",
++    "declared_model is not declared by the selected plugin": "Модель не объявлена выбранным плагином",
++    "alias already exists": "Псевдоним уже существует",
++    "task model alias not found": "Псевдоним модели не найден",
++    "invalid alias id": "Недопустимый ID псевдонима"
+   }
+ }
+diff --git a/web/src/i18n/locales/vi.json b/web/src/i18n/locales/vi.json
+--- a/web/src/i18n/locales/vi.json
++++ b/web/src/i18n/locales/vi.json
+@@ -2987,7 +2987,7 @@
+     "footer.columns.related.links.oneApi": "One API",
+     "footer.columns.related.title": "Các Dự Án Liên Quan",
+     "footer.defaultCopyright": "Bản quyền được bảo lưu.",
+-    "footer.new\u0061pi.projectAttributionSuffix": "Bản quyền được bảo lưu. Được thiết kế và phát triển bởi các cộng tác viên dự án.",
++    "footer.newapi.projectAttributionSuffix": "Bản quyền được bảo lưu. Được thiết kế và phát triển bởi các cộng tác viên dự án.",
+     "For a stronger password": "Để mật khẩu mạnh hơn",
+     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "Với kênh tùy chỉnh nâng cao, thiết lập này chỉ áp dụng cho các route /v1/responses không chuyển đổi giao thức.",
+     "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment": "Đối với các kênh được thêm sau ngày 10 tháng 5 năm 2025, không cần loại bỏ \".\" khỏi tên mô hình trong quá trình triển khai",
+@@ -7833,6 +7833,34 @@
+     "Zhipu": "Zhipu",
+     "Zhipu GLM": "Zhipu GLM",
+     "Zhipu V4": "Zhipu V4",
+-    "Zoom": "Zoom"
++    "Zoom": "Zoom",
++    "Model Aliases": "Bí danh mô hình",
++    "Add alias": "Thêm bí danh",
++    "Edit alias": "Sửa bí danh",
++    "Alias created": "Đã tạo bí danh",
++    "Alias updated": "Đã cập nhật bí danh",
++    "Alias deleted": "Đã xóa bí danh",
++    "Bind a local model name to a task plugin model. Channels then map the plugin model to the upstream model name.": "Gán tên mô hình cục bộ với mô hình của plugin tác vụ. Sau đó kênh ánh xạ mô hình plugin sang tên mô hình thượng nguồn.",
++    "Bind a local model name to a task plugin model. Requests use the local name, while channels map the plugin model to each upstream model name.": "Gán tên mô hình cục bộ với mô hình của plugin tác vụ. Yêu cầu dùng tên cục bộ, còn kênh ánh xạ mô hình plugin sang tên từng mô hình thượng nguồn.",
++    "Local model name": "Tên mô hình cục bộ",
++    "Plugin model": "Mô hình plugin",
++    "Select a plugin": "Chọn plugin",
++    "Select a plugin model": "Chọn mô hình plugin",
++    "Alias is required": "Bí danh là bắt buộc",
++    "No model aliases yet": "Chưa có bí danh mô hình",
++    "Add a local model name bound to a task plugin model, then map it to the upstream model name in the channel.": "Thêm tên mô hình cục bộ gắn với mô hình của plugin tác vụ, sau đó ánh xạ sang tên mô hình thượng nguồn trong kênh.",
++    "Edit {{alias}}": "Sửa {{alias}}",
++    "Delete {{alias}}": "Xóa {{alias}}",
++    "Delete model alias?": "Xóa bí danh mô hình?",
++    "The alias \"{{alias}}\" will be removed. Requests using it will fail.": "Bí danh \"{{alias}}\" sẽ bị xóa. Các yêu cầu dùng nó sẽ thất bại.",
++    "alias is required": "Bí danh là bắt buộc",
++    "plugin_key and declared_model are required": "Plugin và mô hình plugin là bắt buộc",
++    "task plugin registry is unavailable": "Không thể truy cập registry plugin tác vụ",
++    "alias cannot be a plugin-declared model name": "Bí danh không thể trùng tên mô hình do plugin khai báo",
++    "task plugin not found or not enabled": "Không tìm thấy plugin tác vụ hoặc plugin chưa được bật",
++    "declared_model is not declared by the selected plugin": "Mô hình plugin không được plugin đã chọn khai báo",
++    "alias already exists": "Bí danh đã tồn tại",
++    "task model alias not found": "Không tìm thấy bí danh mô hình",
++    "invalid alias id": "ID bí danh không hợp lệ"
+   }
+ }
+diff --git a/web/src/i18n/locales/zh-TW.json b/web/src/i18n/locales/zh-TW.json
+--- a/web/src/i18n/locales/zh-TW.json
++++ b/web/src/i18n/locales/zh-TW.json
+@@ -2987,7 +2987,7 @@
+     "footer.columns.related.links.oneApi": "One API",
+     "footer.columns.related.title": "相關項目",
+     "footer.defaultCopyright": "版權所有。",
+-    "footer.new\u0061pi.projectAttributionSuffix": "版權所有，由項目貢獻者設計與開發。",
++    "footer.newapi.projectAttributionSuffix": "版權所有，由項目貢獻者設計與開發。",
+     "For a stronger password": "讓密碼更強",
+     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "進階自訂渠道僅對 /v1/responses 且不做協定轉換的路由生效。",
+     "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment": "對於 2025 年 5 月 10 日之後新增的渠道，在部署時無需從模型名稱中移除 \".\"",
+@@ -7833,6 +7833,34 @@
+     "Zhipu": "智譜",
+     "Zhipu GLM": "智譜GLM",
+     "Zhipu V4": "智譜 V4",
+-    "Zoom": "縮放"
++    "Zoom": "縮放",
++    "Model Aliases": "模型別名",
++    "Add alias": "新增別名",
++    "Edit alias": "編輯別名",
++    "Alias created": "別名已建立",
++    "Alias updated": "別名已更新",
++    "Alias deleted": "別名已刪除",
++    "Bind a local model name to a task plugin model. Channels then map the plugin model to the upstream model name.": "將本地模型名稱綁定到任務外掛模型，渠道再把外掛模型映射到上游模型名稱。",
++    "Bind a local model name to a task plugin model. Requests use the local name, while channels map the plugin model to each upstream model name.": "將本地模型名稱綁定到任務外掛模型。請求使用本地名稱，渠道負責把外掛模型映射到各個上游模型名稱。",
++    "Local model name": "本地模型名稱",
++    "Plugin model": "外掛模型",
++    "Select a plugin": "選擇外掛",
++    "Select a plugin model": "選擇外掛模型",
++    "Alias is required": "別名不能為空",
++    "No model aliases yet": "尚無模型別名",
++    "Add a local model name bound to a task plugin model, then map it to the upstream model name in the channel.": "新增綁定到任務外掛模型的本地模型名稱，然後在渠道中映射到上游模型名稱。",
++    "Edit {{alias}}": "編輯 {{alias}}",
++    "Delete {{alias}}": "刪除 {{alias}}",
++    "Delete model alias?": "刪除模型別名？",
++    "The alias \"{{alias}}\" will be removed. Requests using it will fail.": "別名「{{alias}}」將被移除，使用它的請求將會失敗。",
++    "alias is required": "別名不能為空",
++    "plugin_key and declared_model are required": "外掛和外掛模型不能為空",
++    "task plugin registry is unavailable": "任務外掛登錄表不可用",
++    "alias cannot be a plugin-declared model name": "別名不能與外掛宣告的模型名稱相同",
++    "task plugin not found or not enabled": "任務外掛不存在或未啟用",
++    "declared_model is not declared by the selected plugin": "外掛模型未被所選外掛宣告",
++    "alias already exists": "別名已存在",
++    "task model alias not found": "模型別名不存在",
++    "invalid alias id": "無效的別名 ID"
+   }
+ }
+diff --git a/web/src/i18n/locales/zh.json b/web/src/i18n/locales/zh.json
+--- a/web/src/i18n/locales/zh.json
++++ b/web/src/i18n/locales/zh.json
+@@ -2987,7 +2987,7 @@
+     "footer.columns.related.links.oneApi": "One API",
+     "footer.columns.related.title": "相关项目",
+     "footer.defaultCopyright": "版权所有。",
+-    "footer.new\u0061pi.projectAttributionSuffix": "版权所有，由项目贡献者设计与开发。",
++    "footer.newapi.projectAttributionSuffix": "版权所有，由项目贡献者设计与开发。",
+     "For a stronger password": "让密码更强",
+     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "高级自定义渠道仅对 /v1/responses 且不做协议转换的路由生效。",
+     "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment": "对于 2025 年 5 月 10 日之后添加的渠道，在部署时无需从模型名称中移除 \".\"",
+@@ -7833,6 +7833,34 @@
+     "Zhipu": "智谱",
+     "Zhipu GLM": "智谱GLM",
+     "Zhipu V4": "智谱 V4",
