@@ -1,0 +1,344 @@
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
++GNU Affero General Public License for more details.
++
++You should have received a copy of the GNU Affero General Public License
++along with this program. If not, see <https://www.gnu.org/licenses/>.
++
++For commercial licensing, please contact support@quantumnous.com
++*/
++import { zodResolver } from '@hookform/resolvers/zod'
++import { useMutation, useQueryClient } from '@tanstack/react-query'
++import { useEffect } from 'react'
++import { useForm } from 'react-hook-form'
++import { useTranslation } from 'react-i18next'
++import { toast } from 'sonner'
++
++import { Dialog } from '@/components/dialog'
++import { Button } from '@/components/ui/button'
++import {
++  Form,
++  FormControl,
++  FormField,
++  FormItem,
++  FormLabel,
++  FormMessage,
++} from '@/components/ui/form'
++import { Input } from '@/components/ui/input'
++import {
++  Select,
++  SelectContent,
++  SelectItem,
++  SelectTrigger,
++  SelectValue,
++} from '@/components/ui/select'
++import { Switch } from '@/components/ui/switch'
++import { Textarea } from '@/components/ui/textarea'
++import { localizedPluginName } from '@/features/task-plugins/lib/plugin-name'
++import type { TaskPluginListItem } from '@/features/task-plugins/types'
++import { handleServerError } from '@/lib/handle-server-error'
++
++import {
++  createTaskModelAlias,
++  TASK_MODEL_ALIASES_QUERY_KEY,
++  updateTaskModelAlias,
++} from '../api'
++import {
++  taskModelAliasSchema,
++  type TaskModelAliasFormValues,
++} from '../lib/schema'
++import type { TaskModelAlias } from '../types'
++
++export function AliasDialog(props: {
++  open: boolean
++  onOpenChange: (open: boolean) => void
++  alias: TaskModelAlias | null
++  plugins: TaskPluginListItem[]
++}) {
++  const { t, i18n } = useTranslation()
++  const queryClient = useQueryClient()
++  const form = useForm<TaskModelAliasFormValues>({
++    resolver: zodResolver(taskModelAliasSchema),
++    defaultValues: {
++      alias: '',
++      plugin_key: '',
++      declared_model: '',
++      enabled: true,
++      remark: '',
++    },
++  })
++  useEffect(() => {
++    if (!props.open) return
++    form.reset({
++      alias: props.alias?.alias ?? '',
++      plugin_key: props.alias?.plugin_key ?? '',
++      declared_model: props.alias?.declared_model ?? '',
++      enabled: props.alias?.enabled ?? true,
++      remark: props.alias?.remark ?? '',
++    })
++  }, [props.open, props.alias, form])
++  const pluginKey = form.watch('plugin_key')
++  const selectedPlugin = props.plugins.find(
++    (plugin) => plugin.meta.key === pluginKey
++  )
++  const models = selectedPlugin?.meta.models ?? []
++  const save = useMutation({
++    mutationFn: (values: TaskModelAliasFormValues) =>
++      props.alias
++        ? updateTaskModelAlias(props.alias.id, values)
++        : createTaskModelAlias(values),
++    onSuccess: async () => {
++      await queryClient.invalidateQueries({
++        queryKey: TASK_MODEL_ALIASES_QUERY_KEY,
++      })
++      toast.success(props.alias ? t('Alias updated') : t('Alias created'))
++      props.onOpenChange(false)
++    },
++    onError: (error) => handleServerError(error),
++  })
++  return (
++    <Dialog
++      open={props.open}
++      onOpenChange={(open) => {
++        if (!save.isPending) props.onOpenChange(open)
++      }}
++      title={props.alias ? t('Edit alias') : t('Add alias')}
++      description={t(
++        'Bind a local model name to a task plugin model. Channels then map the plugin model to the upstream model name.'
++      )}
++      footer={
++        <>
++          <Button
++            variant='outline'
++            type='button'
++            disabled={save.isPending}
++            onClick={() => props.onOpenChange(false)}
++          >
++            {t('Cancel')}
++          </Button>
++          <Button
++            type='submit'
++            form='task-model-alias-form'
++            disabled={save.isPending}
++          >
++            {t('Save')}
++          </Button>
++        </>
++      }
++    >
++      <Form {...form}>
++        <form
++          id='task-model-alias-form'
++          className='space-y-4'
++          onSubmit={form.handleSubmit((values) => save.mutate(values))}
++        >
++          <FormField
++            control={form.control}
++            name='alias'
++            render={({ field }) => (
++              <FormItem>
++                <FormLabel required>{t('Local model name')}</FormLabel>
++                <FormControl>
++                  <Input maxLength={128} {...field} />
++                </FormControl>
++                <FormMessage />
++              </FormItem>
++            )}
++          />
++          <FormField
++            control={form.control}
++            name='plugin_key'
++            render={({ field }) => (
++              <FormItem>
++                <FormLabel required>{t('Plugin')}</FormLabel>
++                <Select
++                  value={field.value || undefined}
++                  onValueChange={(value) => {
++                    if (!value || value === field.value) return
++                    field.onChange(value)
++                    form.setValue('declared_model', '')
++                  }}
++                >
++                  <FormControl>
++                    <SelectTrigger>
++                      <SelectValue placeholder={t('Select a plugin')} />
++                    </SelectTrigger>
++                  </FormControl>
++                  <SelectContent>
++                    {props.plugins.map((plugin) => (
++                      <SelectItem key={plugin.meta.key} value={plugin.meta.key}>
++                        {localizedPluginName(plugin.meta, i18n.language)} (
++                        {plugin.meta.key})
++                      </SelectItem>
++                    ))}
++                  </SelectContent>
++                </Select>
++                <FormMessage />
++              </FormItem>
++            )}
++          />
++          <FormField
++            control={form.control}
++            name='declared_model'
++            render={({ field }) => (
++              <FormItem>
++                <FormLabel required>{t('Plugin model')}</FormLabel>
++                <Select
++                  value={field.value || undefined}
++                  disabled={!pluginKey}
++                  onValueChange={(value) => {
++                    if (value) field.onChange(value)
++                  }}
++                >
++                  <FormControl>
++                    <SelectTrigger>
++                      <SelectValue placeholder={t('Select a plugin model')} />
++                    </SelectTrigger>
++                  </FormControl>
++                  <SelectContent>
++                    {models.map((model) => (
++                      <SelectItem key={model} value={model}>
++                        {model}
++                      </SelectItem>
++                    ))}
++                  </SelectContent>
++                </Select>
++                <FormMessage />
++              </FormItem>
++            )}
++          />
++          <FormField
++            control={form.control}
++            name='enabled'
++            render={({ field }) => (
++              <FormItem className='flex items-center justify-between rounded-md border p-3'>
++                <FormLabel>{t('Enabled')}</FormLabel>
++                <FormControl>
++                  <Switch
++                    checked={field.value}
++                    onCheckedChange={field.onChange}
++                  />
++                </FormControl>
++              </FormItem>
++            )}
++          />
++          <FormField
++            control={form.control}
++            name='remark'
++            render={({ field }) => (
++              <FormItem>
++                <FormLabel>{t('Remark')}</FormLabel>
++                <FormControl>
++                  <Textarea rows={2} maxLength={255} {...field} />
++                </FormControl>
++                <FormMessage />
++              </FormItem>
++            )}
++          />
++        </form>
++      </Form>
++    </Dialog>
++  )
++}
+--- /dev/null
++++ b/web/src/features/task-model-aliases/index.tsx
+@@ -0,0 +1,217 @@
++/*
++Copyright (C) 2023-2026 QuantumNous
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU Affero General Public License as
++published by the Free Software Foundation, either version 3 of the
++License, or (at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
++GNU Affero General Public License for more details.
++
++You should have received a copy of the GNU Affero General Public License
++along with this program. If not, see <https://www.gnu.org/licenses/>.
++
++For commercial licensing, please contact support@quantumnous.com
++*/
++import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
++import { Pencil, Plus, Trash2 } from 'lucide-react'
++import { useState } from 'react'
++import { useTranslation } from 'react-i18next'
++import { toast } from 'sonner'
++
++import { ConfirmDialog } from '@/components/confirm-dialog'
++import { EmptyState } from '@/components/empty-state'
++import { ErrorState } from '@/components/error-state'
++import { SectionPageLayout } from '@/components/layout'
++import { LoadingState } from '@/components/loading-state'
++import { Badge } from '@/components/ui/badge'
++import { Button } from '@/components/ui/button'
++import {
++  Table,
++  TableBody,
++  TableCell,
++  TableHead,
++  TableHeader,
++  TableRow,
++} from '@/components/ui/table'
++import { listTaskPlugins } from '@/features/task-plugins/api'
++import { localizedPluginName } from '@/features/task-plugins/lib/plugin-name'
++import { handleServerError } from '@/lib/handle-server-error'
++import { getServerErrorMessage } from '@/lib/server-error-message'
++
++import {
++  deleteTaskModelAlias,
++  listTaskModelAliases,
++  TASK_MODEL_ALIASES_QUERY_KEY,
++} from './api'
++import { AliasDialog } from './components/alias-dialog'
++import type { TaskModelAlias } from './types'
++
++export function TaskModelAliases() {
++  const { t, i18n } = useTranslation()
++  const queryClient = useQueryClient()
++  const [dialogOpen, setDialogOpen] = useState(false)
++  const [editing, setEditing] = useState<TaskModelAlias | null>(null)
++  const [deleteTarget, setDeleteTarget] = useState<TaskModelAlias | null>(null)
++  const aliasesQuery = useQuery({
++    queryKey: TASK_MODEL_ALIASES_QUERY_KEY,
++    queryFn: listTaskModelAliases,
++    meta: { errorToast: false },
++  })
++  const pluginsQuery = useQuery({
++    queryKey: ['task-plugins'],
++    queryFn: listTaskPlugins,
++  })
++  const remove = useMutation({
++    mutationFn: (id: number) => deleteTaskModelAlias(id),
++    onSuccess: async () => {
++      await queryClient.invalidateQueries({
++        queryKey: TASK_MODEL_ALIASES_QUERY_KEY,
++      })
++      toast.success(t('Alias deleted'))
++      setDeleteTarget(null)
++    },
++    onError: (error) => handleServerError(error),
++  })
++  const aliases = aliasesQuery.data ?? []
++  const plugins = pluginsQuery.data ?? []
++  const openCreate = () => {
++    setEditing(null)
++    setDialogOpen(true)
++  }
++  const openEdit = (alias: TaskModelAlias) => {
++    setEditing(alias)
++    setDialogOpen(true)
++  }
++  let content = null
++  if (aliasesQuery.isPending) content = <LoadingState />
++  else if (aliasesQuery.isError) {
++    content = (
++      <ErrorState
++        description={getServerErrorMessage(aliasesQuery.error)}
++        onRetry={() => void aliasesQuery.refetch()}
++      />
++    )
++  } else if (aliases.length === 0) {
