@@ -1,0 +1,169 @@
+-    "Zoom": "缩放"
++    "Zoom": "缩放",
++    "Model Aliases": "模型别名",
++    "Add alias": "添加别名",
++    "Edit alias": "编辑别名",
++    "Alias created": "别名已创建",
++    "Alias updated": "别名已更新",
++    "Alias deleted": "别名已删除",
++    "Bind a local model name to a task plugin model. Channels then map the plugin model to the upstream model name.": "将本地模型名绑定到任务插件模型，渠道再把插件模型映射到上游模型名。",
++    "Bind a local model name to a task plugin model. Requests use the local name, while channels map the plugin model to each upstream model name.": "将本地模型名绑定到任务插件模型。请求使用本地名称，渠道负责把插件模型映射到各个上游模型名。",
++    "Local model name": "本地模型名",
++    "Plugin model": "插件模型",
++    "Select a plugin": "选择插件",
++    "Select a plugin model": "选择插件模型",
++    "Alias is required": "别名不能为空",
++    "No model aliases yet": "暂无模型别名",
++    "Add a local model name bound to a task plugin model, then map it to the upstream model name in the channel.": "添加绑定到任务插件模型的本地模型名，然后在渠道中映射到上游模型名。",
++    "Edit {{alias}}": "编辑 {{alias}}",
++    "Delete {{alias}}": "删除 {{alias}}",
++    "Delete model alias?": "删除模型别名？",
++    "The alias \"{{alias}}\" will be removed. Requests using it will fail.": "别名“{{alias}}”将被移除，使用它的请求将会失败。",
++    "alias is required": "别名不能为空",
++    "plugin_key and declared_model are required": "插件和插件模型不能为空",
++    "task plugin registry is unavailable": "任务插件注册表不可用",
++    "alias cannot be a plugin-declared model name": "别名不能与插件声明的模型名相同",
++    "task plugin not found or not enabled": "任务插件不存在或未启用",
++    "declared_model is not declared by the selected plugin": "插件模型未被所选插件声明",
++    "alias already exists": "别名已存在",
++    "task model alias not found": "模型别名不存在",
++    "invalid alias id": "无效的别名 ID"
+   }
+ }
+diff --git a/web/src/routeTree.gen.ts b/web/src/routeTree.gen.ts
+--- a/web/src/routeTree.gen.ts
++++ b/web/src/routeTree.gen.ts
+@@ -50,6 +50,7 @@
+ import { Route as AuthenticatedSubscriptionsIndexRouteImport } from './routes/_authenticated/subscriptions/index'
+ import { Route as AuthenticatedSystemInfoIndexRouteImport } from './routes/_authenticated/system-info/index'
+ import { Route as AuthenticatedSystemSettingsIndexRouteImport } from './routes/_authenticated/system-settings/index'
++import { Route as AuthenticatedTaskModelAliasesIndexRouteImport } from './routes/_authenticated/task-model-aliases/index'
+ import { Route as AuthenticatedTaskPluginsIndexRouteImport } from './routes/_authenticated/task-plugins/index'
+ import { Route as AuthenticatedUsageLogsIndexRouteImport } from './routes/_authenticated/usage-logs/index'
+ import { Route as AuthenticatedUsageLogsSectionRouteImport } from './routes/_authenticated/usage-logs/$section'
+@@ -292,6 +293,12 @@
+     id: '/',
+     path: '/',
+     getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
++  } as any)
++const AuthenticatedTaskModelAliasesIndexRoute =
++  AuthenticatedTaskModelAliasesIndexRouteImport.update({
++    id: '/task-model-aliases/',
++    path: '/task-model-aliases/',
++    getParentRoute: () => AuthenticatedRouteRoute,
+   } as any)
+ const AuthenticatedTaskPluginsIndexRoute =
+   AuthenticatedTaskPluginsIndexRouteImport.update({
+@@ -478,6 +485,7 @@
+   '/subscriptions/': typeof AuthenticatedSubscriptionsIndexRoute
+   '/system-info/': typeof AuthenticatedSystemInfoIndexRoute
+   '/system-settings/': typeof AuthenticatedSystemSettingsIndexRoute
++  '/task-model-aliases/': typeof AuthenticatedTaskModelAliasesIndexRoute
+   '/task-plugins/': typeof AuthenticatedTaskPluginsIndexRoute
+   '/usage-logs/': typeof AuthenticatedUsageLogsIndexRoute
+   '/users/': typeof AuthenticatedUsersIndexRoute
+@@ -542,6 +550,7 @@
+   '/subscriptions': typeof AuthenticatedSubscriptionsIndexRoute
+   '/system-info': typeof AuthenticatedSystemInfoIndexRoute
+   '/system-settings': typeof AuthenticatedSystemSettingsIndexRoute
++  '/task-model-aliases': typeof AuthenticatedTaskModelAliasesIndexRoute
+   '/task-plugins': typeof AuthenticatedTaskPluginsIndexRoute
+   '/usage-logs': typeof AuthenticatedUsageLogsIndexRoute
+   '/users': typeof AuthenticatedUsersIndexRoute
+@@ -610,6 +619,7 @@
+   '/_authenticated/subscriptions/': typeof AuthenticatedSubscriptionsIndexRoute
+   '/_authenticated/system-info/': typeof AuthenticatedSystemInfoIndexRoute
+   '/_authenticated/system-settings/': typeof AuthenticatedSystemSettingsIndexRoute
++  '/_authenticated/task-model-aliases/': typeof AuthenticatedTaskModelAliasesIndexRoute
+   '/_authenticated/task-plugins/': typeof AuthenticatedTaskPluginsIndexRoute
+   '/_authenticated/usage-logs/': typeof AuthenticatedUsageLogsIndexRoute
+   '/_authenticated/users/': typeof AuthenticatedUsersIndexRoute
+@@ -677,6 +687,7 @@
+     | '/subscriptions/'
+     | '/system-info/'
+     | '/system-settings/'
++    | '/task-model-aliases/'
+     | '/task-plugins/'
+     | '/usage-logs/'
+     | '/users/'
+@@ -741,6 +752,7 @@
+     | '/subscriptions'
+     | '/system-info'
+     | '/system-settings'
++    | '/task-model-aliases'
+     | '/task-plugins'
+     | '/usage-logs'
+     | '/users'
+@@ -808,6 +820,7 @@
+     | '/_authenticated/subscriptions/'
+     | '/_authenticated/system-info/'
+     | '/_authenticated/system-settings/'
++    | '/_authenticated/task-model-aliases/'
+     | '/_authenticated/task-plugins/'
+     | '/_authenticated/usage-logs/'
+     | '/_authenticated/users/'
+@@ -1140,6 +1153,13 @@
+       preLoaderRoute: typeof AuthenticatedSystemSettingsIndexRouteImport
+       parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
+     }
++    '/_authenticated/task-model-aliases/': {
++      id: '/_authenticated/task-model-aliases/'
++      path: '/task-model-aliases'
++      fullPath: '/task-model-aliases/'
++      preLoaderRoute: typeof AuthenticatedTaskModelAliasesIndexRouteImport
++      parentRoute: typeof AuthenticatedRouteRoute
++    }
+     '/_authenticated/task-plugins/': {
+       id: '/_authenticated/task-plugins/'
+       path: '/task-plugins'
+@@ -1420,6 +1440,7 @@
+   AuthenticatedSecurityIndexRoute: typeof AuthenticatedSecurityIndexRoute
+   AuthenticatedSubscriptionsIndexRoute: typeof AuthenticatedSubscriptionsIndexRoute
+   AuthenticatedSystemInfoIndexRoute: typeof AuthenticatedSystemInfoIndexRoute
++  AuthenticatedTaskModelAliasesIndexRoute: typeof AuthenticatedTaskModelAliasesIndexRoute
+   AuthenticatedTaskPluginsIndexRoute: typeof AuthenticatedTaskPluginsIndexRoute
+   AuthenticatedUsageLogsIndexRoute: typeof AuthenticatedUsageLogsIndexRoute
+   AuthenticatedUsersIndexRoute: typeof AuthenticatedUsersIndexRoute
+@@ -1450,6 +1471,8 @@
+   AuthenticatedSecurityIndexRoute: AuthenticatedSecurityIndexRoute,
+   AuthenticatedSubscriptionsIndexRoute: AuthenticatedSubscriptionsIndexRoute,
+   AuthenticatedSystemInfoIndexRoute: AuthenticatedSystemInfoIndexRoute,
++  AuthenticatedTaskModelAliasesIndexRoute:
++    AuthenticatedTaskModelAliasesIndexRoute,
+   AuthenticatedTaskPluginsIndexRoute: AuthenticatedTaskPluginsIndexRoute,
+   AuthenticatedUsageLogsIndexRoute: AuthenticatedUsageLogsIndexRoute,
+   AuthenticatedUsersIndexRoute: AuthenticatedUsersIndexRoute,
+--- /dev/null
++++ b/web/src/routes/_authenticated/task-model-aliases/index.tsx
+@@ -0,0 +1,31 @@
++/*
++Copyright (C) 2023-2026 QuantumNous
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU Affero General Public License as
++published by the Free Software Foundation, either version 3 of the
++License, or (at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
++GNU Affero General Public License for more details.
++
++You should have received a copy of the GNU Affero General Public License
++along with this program. If not, see <https://www.gnu.org/licenses/>.
++
++For commercial licensing, please contact support@quantumnous.com
++*/
++import { createFileRoute, redirect } from '@tanstack/react-router'
++
++import { TaskModelAliases } from '@/features/task-model-aliases'
++import { ROLE } from '@/lib/roles'
++import { useAuthStore } from '@/stores/auth-store'
++
++export const Route = createFileRoute('/_authenticated/task-model-aliases/')({
++  beforeLoad: () => {
++    const { auth } = useAuthStore.getState()
++    if (auth.user?.role !== ROLE.SUPER_ADMIN) throw redirect({ to: '/403' })
++  },
++  component: TaskModelAliases,
++})
