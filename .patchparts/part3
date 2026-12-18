@@ -161,11 +161,14 @@
 +                  }}
 +                >
 +                  <FormControl>
-+                    <SelectTrigger>
++                    <SelectTrigger className='w-full'>
 +                      <SelectValue placeholder={t('Select a plugin')} />
 +                    </SelectTrigger>
 +                  </FormControl>
-+                  <SelectContent>
++                  <SelectContent
++                    align='start'
++                    className='w-max min-w-(--anchor-width) max-w-[min(90vw,48rem)] overflow-x-auto'
++                  >
 +                    {props.plugins.map((plugin) => (
 +                      <SelectItem key={plugin.meta.key} value={plugin.meta.key}>
 +                        {localizedPluginName(plugin.meta, i18n.language)} (

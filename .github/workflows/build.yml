@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
     paths:
+      - '.patchparts/part3'
       - '.patchparts/part7'
 
 permissions:
