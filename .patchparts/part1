@@ -1,0 +1,344 @@
+--- /dev/null
++++ b/controller/task_model_alias.go
+@@ -0,0 +1,109 @@
++package controller
++
++import (
++	"strconv"
++
++	"github.com/QuantumNous/new-api/common"
++	"github.com/QuantumNous/new-api/model"
++	"github.com/gin-gonic/gin"
++)
++
++type taskModelAliasRequest struct {
++	Alias         string `json:"alias"`
++	PluginKey     string `json:"plugin_key"`
++	DeclaredModel string `json:"declared_model"`
++	Enabled       *bool  `json:"enabled"`
++	Remark        string `json:"remark"`
++}
++
++func writeTaskModelAliasError(c *gin.Context, err error) {
++	switch err.Error() {
++	case "alias is required",
++		"plugin_key and declared_model are required",
++		"task plugin registry is unavailable",
++		"alias cannot be a plugin-declared model name",
++		"task plugin not found or not enabled",
++		"declared_model is not declared by the selected plugin",
++		"alias already exists",
++		"task model alias not found":
++		common.ApiErrorT(c, err.Error())
++	default:
++		common.ApiError(c, err)
++	}
++}
++
++func ListTaskModelAliases(c *gin.Context) {
++	rows, err := model.ListTaskModelAliases()
++	if err != nil {
++		common.ApiError(c, err)
++		return
++	}
++	common.ApiSuccess(c, rows)
++}
++
++func CreateTaskModelAlias(c *gin.Context) {
++	var req taskModelAliasRequest
++	if err := c.ShouldBindJSON(&req); err != nil {
++		common.ApiError(c, err)
++		return
++	}
++	enabled := true
++	if req.Enabled != nil {
++		enabled = *req.Enabled
++	}
++	row := &model.TaskModelAlias{
++		Alias:         req.Alias,
++		PluginKey:     req.PluginKey,
++		DeclaredModel: req.DeclaredModel,
++		Enabled:       enabled,
++		Remark:        req.Remark,
++	}
++	if err := model.CreateTaskModelAlias(row); err != nil {
++		writeTaskModelAliasError(c, err)
++		return
++	}
++	common.ApiSuccess(c, row)
++}
++
++func UpdateTaskModelAlias(c *gin.Context) {
++	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
++	if err != nil {
++		common.ApiErrorT(c, "invalid alias id")
++		return
++	}
++	var req taskModelAliasRequest
++	if err := c.ShouldBindJSON(&req); err != nil {
++		common.ApiError(c, err)
++		return
++	}
++	existing, err := model.GetTaskModelAlias(id)
++	if err != nil {
++		common.ApiErrorT(c, "task model alias not found")
++		return
++	}
++	existing.Alias = req.Alias
++	existing.PluginKey = req.PluginKey
++	existing.DeclaredModel = req.DeclaredModel
++	if req.Enabled != nil {
++		existing.Enabled = *req.Enabled
++	}
++	existing.Remark = req.Remark
++	if err := model.UpdateTaskModelAlias(existing); err != nil {
++		writeTaskModelAliasError(c, err)
++		return
++	}
++	common.ApiSuccess(c, existing)
++}
++
++func DeleteTaskModelAlias(c *gin.Context) {
++	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
++	if err != nil {
++		common.ApiErrorT(c, "invalid alias id")
++		return
++	}
++	if err := model.DeleteTaskModelAlias(id); err != nil {
++		writeTaskModelAliasError(c, err)
++		return
++	}
++	common.ApiSuccess(c, nil)
++}
+diff --git a/middleware/task_plugin.go b/middleware/task_plugin.go
+--- a/middleware/task_plugin.go
++++ b/middleware/task_plugin.go
+@@ -956,6 +956,9 @@
+ 		c.Set(pluginruntime.ContextKeyPinnedPlugin, pluginruntime.PinnedPlugin{Generation: pinned.Generation, Plugin: pinned.Plugin})
+ 		c.Set(pluginruntime.ContextKeyProtocolRequest, protocolContext)
+ 		resolvedModel := pinned.Model
++		if pinned.MappedModel != "" {
++			c.Set("resolved_task_declared_model", pinned.MappedModel)
++		}
+ 
+ 		action := ""
+ 		if resolvedAction, present := resolved["action"]; present {
+@@ -1963,6 +1966,15 @@
+ 			c.Set(pluginruntime.ContextKeyRequestBodyText, json.RawMessage(raw))
+ 		}
+ 		c.Set("resolved_task_model", modelName)
++		declaredModel := ""
++		if target, resolved := model.ResolveTaskModelAlias(generation, modelName); resolved && target.PluginKey == plugin.Meta.Key && target.Declared != "" {
++			declaredModel = target.Declared
++		} else if declared, ok := generation.CanonicalModel(modelName); ok && slices.Contains(plugin.Meta.Models, declared) {
++			declaredModel = declared
++		}
++		if declaredModel != "" {
++			c.Set("resolved_task_declared_model", declaredModel)
++		}
+ 		c.Set("expected_task_plugin_key", pluginKey)
+ 		service.AppendTaskPluginIdentityFilter(c, pluginKey)
+ 		c.Set("relay_mode", relayconstant.RelayModeVideoSubmit)
+diff --git a/model/main.go b/model/main.go
+--- a/model/main.go
++++ b/model/main.go
+@@ -358,6 +358,7 @@
+ 		&QuotaData{},
+ 		&Task{},
+ 		&TaskPlugin{},
++		&TaskModelAlias{},
+ 		&Model{},
+ 		&Vendor{},
+ 		&PrefillGroup{},
+diff --git a/model/task_model_alias.go b/model/task_model_alias.go
+--- a/model/task_model_alias.go
++++ b/model/task_model_alias.go
+@@ -2,6 +2,7 @@
+ 
+ import (
+ 	"slices"
++	"strings"
+ 	"sync"
+ 	"sync/atomic"
+ 	"time"
+@@ -207,7 +208,61 @@
+ 			PluginKey: pluginKey,
+ 		}
+ 	}
++
++	// Global admin aliases are explicit bindings and override mapping-derived
++	// entries for the same alias.
++	if generation != nil && DB.Migrator().HasTable(&TaskModelAlias{}) {
++		var globalAliases []TaskModelAlias
++		if err := DB.Where("enabled = ?", true).Find(&globalAliases).Error; err != nil {
++			common.SysError(common.LogText("rebuild task alias view: load global aliases: %s", err.Error()))
++		} else {
++			for i := range globalAliases {
++				row := &globalAliases[i]
++				if strings.TrimSpace(row.Alias) == "" || strings.TrimSpace(row.DeclaredModel) == "" {
++					continue
++				}
++				if _, isDeclared := generation.CanonicalModel(row.Alias); isDeclared {
++					continue
++				}
++				declared, ok := generation.CanonicalModel(row.DeclaredModel)
++				if !ok {
++					continue
++				}
++				plugin, ok := generation.GetByModel(declared)
++				if !ok || plugin == nil || plugin.Meta.Key != row.PluginKey {
++					continue
++				}
++				view.byFold[jsplugin.ASCIIFold(row.Alias)] = TaskAliasTarget{
++					Alias:     row.Alias,
++					Declared:  declared,
++					PluginKey: plugin.Meta.Key,
++				}
++			}
++		}
++	}
+ 	return view
++}
++
++// ResolveTaskModelDeclared returns the plugin-declared model that a client
++// facing task model name stands for, for the given plugin when pluginKey is
++// not empty: a case variant of a declared model or a resolved alias.
++func ResolveTaskModelDeclared(pluginKey, name string) string {
++	if name == "" {
++		return ""
++	}
++	generation := jsplugin.DefaultRegistry.Generation()
++	if generation == nil {
++		return ""
++	}
++	if canonical, ok := generation.CanonicalModel(name); ok {
++		if plugin, found := generation.GetByModel(canonical); found && plugin != nil && (pluginKey == "" || plugin.Meta.Key == pluginKey) {
++			return canonical
++		}
++	}
++	if target, ok := ResolveTaskModelAlias(generation, name); ok && target.Declared != "" && (pluginKey == "" || target.PluginKey == pluginKey) {
++		return target.Declared
++	}
++	return ""
++}
+ 
+ // followChannelModelMapping walks one channel's mapping the same way
+--- /dev/null
++++ b/model/task_model_alias_entry.go
+@@ -0,0 +1,146 @@
++package model
++
++import (
++	"errors"
++	"slices"
++	"strings"
++
++	"github.com/QuantumNous/new-api/common"
++	"github.com/QuantumNous/new-api/pkg/jsplugin"
++)
++
++// TaskModelAlias binds a local, admin-chosen model name to a task plugin's
++// declared model. The alias is resolved before channel model_mapping runs, so
++// the upstream model name stays a channel-level concern.
++type TaskModelAlias struct {
++	Id            int64  `json:"id" gorm:"primaryKey"`
++	Alias         string `json:"alias" gorm:"size:128;not null"`
++	AliasFold     string `json:"-" gorm:"size:128;not null;uniqueIndex:uk_task_model_alias_fold"`
++	PluginKey     string `json:"plugin_key" gorm:"size:128;not null"`
++	DeclaredModel string `json:"declared_model" gorm:"size:128;not null"`
++	Enabled       bool   `json:"enabled" gorm:"not null"`
++	Remark        string `json:"remark" gorm:"type:text"`
++	CreatedAt     int64  `json:"created_at" gorm:"not null"`
++	UpdatedAt     int64  `json:"updated_at" gorm:"not null"`
++}
++
++func validateTaskModelAlias(alias, pluginKey, declaredModel string, excludeID int64) (string, string, string, string, error) {
++	alias = strings.TrimSpace(alias)
++	pluginKey = strings.TrimSpace(pluginKey)
++	declaredModel = strings.TrimSpace(declaredModel)
++	if alias == "" {
++		return "", "", "", "", errors.New("alias is required")
++	}
++	if pluginKey == "" || declaredModel == "" {
++		return "", "", "", "", errors.New("plugin_key and declared_model are required")
++	}
++	generation := jsplugin.DefaultRegistry.Generation()
++	if generation == nil {
++		return "", "", "", "", errors.New("task plugin registry is unavailable")
++	}
++	if _, declared := generation.CanonicalModel(alias); declared {
++		return "", "", "", "", errors.New("alias cannot be a plugin-declared model name")
++	}
++	plugin, ok := generation.Get(pluginKey)
++	if !ok || plugin == nil {
++		return "", "", "", "", errors.New("task plugin not found or not enabled")
++	}
++	canonical, ok := generation.CanonicalModel(declaredModel)
++	if !ok || !slices.Contains(plugin.Meta.Models, canonical) {
++		return "", "", "", "", errors.New("declared_model is not declared by the selected plugin")
++	}
++	fold := jsplugin.ASCIIFold(alias)
++	if fold == "" {
++		return "", "", "", "", errors.New("alias is required")
++	}
++	var count int64
++	query := DB.Model(&TaskModelAlias{}).Where("alias_fold = ?", fold)
++	if excludeID > 0 {
++		query = query.Where("id <> ?", excludeID)
++	}
++	if err := query.Count(&count).Error; err != nil {
++		return "", "", "", "", err
++	}
++	if count > 0 {
++		return "", "", "", "", errors.New("alias already exists")
++	}
++	return alias, fold, pluginKey, canonical, nil
++}
++
++func ListTaskModelAliases() ([]TaskModelAlias, error) {
++	rows := make([]TaskModelAlias, 0)
++	if err := DB.Order("id asc").Find(&rows).Error; err != nil {
++		return nil, err
++	}
++	return rows, nil
++}
++
++func GetTaskModelAlias(id int64) (*TaskModelAlias, error) {
++	var row TaskModelAlias
++	if err := DB.First(&row, id).Error; err != nil {
++		return nil, err
++	}
++	return &row, nil
++}
++
++func CreateTaskModelAlias(row *TaskModelAlias) error {
++	alias, fold, pluginKey, declared, err := validateTaskModelAlias(row.Alias, row.PluginKey, row.DeclaredModel, 0)
++	if err != nil {
++		return err
++	}
++	now := common.GetTimestamp()
++	row.Alias = alias
++	row.AliasFold = fold
++	row.PluginKey = pluginKey
++	row.DeclaredModel = declared
++	row.CreatedAt = now
++	row.UpdatedAt = now
++	if err := DB.Create(row).Error; err != nil {
++		return err
++	}
++	rebuildTaskAliasView()
++	BumpSyncTopic(SyncTopicPlugins)
++	return nil
++}
++
++func UpdateTaskModelAlias(row *TaskModelAlias) error {
++	alias, fold, pluginKey, declared, err := validateTaskModelAlias(row.Alias, row.PluginKey, row.DeclaredModel, row.Id)
++	if err != nil {
++		return err
++	}
++	updates := map[string]any{
++		"alias":          alias,
++		"alias_fold":     fold,
++		"plugin_key":     pluginKey,
++		"declared_model": declared,
++		"enabled":        row.Enabled,
