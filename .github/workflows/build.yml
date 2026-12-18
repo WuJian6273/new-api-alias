@@ -1,0 +1,75 @@
+name: build-new-api-alias
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.patchparts/part7'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare source and apply patch
+        run: |
+          set -e
+          mkdir -p src
+          curl -sL https://codeload.github.com/QuantumNous/new-api/tar.gz/refs/tags/v1.0.0-rc.53 | tar -xz --strip-components=1 -C src
+          cat .patchparts/part1 .patchparts/part2 .patchparts/part3 .patchparts/part4 .patchparts/part5 .patchparts/part6 .patchparts/part7 > model-alias-rc53.patch
+          patch -p1 --batch --forward -d src < model-alias-rc53.patch
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Build frontend
+        working-directory: src/web
+        env:
+          DISABLE_ESLINT_PLUGIN: "true"
+          VITE_REACT_APP_VERSION: "v1.0.0-rc.53"
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/go.mod
+          cache: false
+
+      - name: Build backend (linux/amd64)
+        working-directory: src
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: amd64
+          GOEXPERIMENT: greenteagc
+          GOWORK: "off"
+        run: |
+          set -e
+          go mod download
+          PGO="$(go list -m -f '{{.Dir}}' github.com/MoeForge/moejs)/default.pgo"
+          if [ -f "$PGO" ]; then
+            go build -pgo="$PGO" -ldflags "-s -w -X 'github.com/QuantumNous/new-api/common.Version=v1.0.0-rc.53'" -o ../new-api .
+          else
+            go build -ldflags "-s -w -X 'github.com/QuantumNous/new-api/common.Version=v1.0.0-rc.53'" -o ../new-api .
+          fi
+          ls -lh ../new-api
+          sha256sum ../new-api
+
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="rc53-alias"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" new-api --clobber
+          else
+            gh release create "$TAG" new-api --title "new-api v1.0.0-rc.53 + model alias" --notes "Linux amd64 binary built in GitHub Actions"
+          fi
