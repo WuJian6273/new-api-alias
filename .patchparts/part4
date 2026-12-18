@@ -1,0 +1,168 @@
++    content = (
++      <EmptyState
++        title={t('No model aliases yet')}
++        description={t(
++          'Add a local model name bound to a task plugin model, then map it to the upstream model name in the channel.'
++        )}
++      />
++    )
++  } else {
++    content = (
++      <div className='overflow-x-auto rounded-md border'>
++        <Table aria-label={t('Model Aliases')}>
++          <TableHeader>
++            <TableRow>
++              <TableHead>{t('Local model name')}</TableHead>
++              <TableHead>{t('Plugin')}</TableHead>
++              <TableHead>{t('Plugin model')}</TableHead>
++              <TableHead>{t('Enabled')}</TableHead>
++              <TableHead>{t('Remark')}</TableHead>
++              <TableHead className='text-right'>{t('Actions')}</TableHead>
++            </TableRow>
++          </TableHeader>
++          <TableBody>
++            {aliases.map((row) => {
++              const plugin = plugins.find(
++                (item) => item.meta.key === row.plugin_key
++              )
++              return (
++                <TableRow key={row.id}>
++                  <TableCell className='font-medium'>{row.alias}</TableCell>
++                  <TableCell>
++                    {plugin
++                      ? localizedPluginName(plugin.meta, i18n.language)
++                      : row.plugin_key}
++                  </TableCell>
++                  <TableCell>{row.declared_model}</TableCell>
++                  <TableCell>
++                    <Badge variant={row.enabled ? 'default' : 'secondary'}>
++                      {row.enabled ? t('Enabled') : t('Disabled')}
++                    </Badge>
++                  </TableCell>
++                  <TableCell className='max-w-64 break-words whitespace-normal'>
++                    {row.remark || '-'}
++                  </TableCell>
++                  <TableCell>
++                    <div className='flex justify-end gap-1'>
++                      <Button
++                        variant='ghost'
++                        size='icon-sm'
++                        aria-label={t('Edit {{alias}}', { alias: row.alias })}
++                        onClick={() => openEdit(row)}
++                      >
++                        <Pencil aria-hidden='true' />
++                      </Button>
++                      <Button
++                        variant='ghost'
++                        size='icon-sm'
++                        aria-label={t('Delete {{alias}}', { alias: row.alias })}
++                        onClick={() => setDeleteTarget(row)}
++                      >
++                        <Trash2 aria-hidden='true' />
++                      </Button>
++                    </div>
++                  </TableCell>
++                </TableRow>
++              )
++            })}
++          </TableBody>
++        </Table>
++      </div>
++    )
++  }
++  return (
++    <>
++      <SectionPageLayout>
++        <SectionPageLayout.Title>{t('Model Aliases')}</SectionPageLayout.Title>
++        <SectionPageLayout.Actions>
++          <Button onClick={openCreate}>
++            <Plus aria-hidden='true' />
++            {t('Add alias')}
++          </Button>
++        </SectionPageLayout.Actions>
++        <SectionPageLayout.Content>
++          <div className='space-y-4'>
++            <p className='text-muted-foreground text-sm'>
++              {t(
++                'Bind a local model name to a task plugin model. Requests use the local name, while channels map the plugin model to each upstream model name.'
++              )}
++            </p>
++            {content}
++          </div>
++        </SectionPageLayout.Content>
++      </SectionPageLayout>
++      <AliasDialog
++        open={dialogOpen}
++        onOpenChange={setDialogOpen}
++        alias={editing}
++        plugins={plugins}
++      />
++      <ConfirmDialog
++        open={Boolean(deleteTarget)}
++        onOpenChange={(open) => {
++          if (!open) setDeleteTarget(null)
++        }}
++        title={t('Delete model alias?')}
++        desc={t(
++          'The alias "{{alias}}" will be removed. Requests using it will fail.',
++          { alias: deleteTarget?.alias ?? '' }
++        )}
++        confirmText={t('Delete')}
++        destructive
++        isLoading={remove.isPending}
++        handleConfirm={() => {
++          if (deleteTarget) remove.mutate(deleteTarget.id)
++        }}
++      />
++    </>
++  )
++}
+--- /dev/null
++++ b/web/src/features/task-model-aliases/lib/schema.ts
+@@ -0,0 +1,29 @@
++/*
++Copyright (C) 2023-2026 QuantumNous
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU Affero General Public License as
++published by the Free Software Foundation, either version 3 of the
++License, or (at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
++GNU Affero General Public License for more details.
++
++You should have received a copy of the GNU Affero General Public License
++along with this program. If not, see <https://www.gnu.org/licenses/>.
++
++For commercial licensing, please contact support@quantumnous.com
++*/
++import { z } from 'zod'
++
++export const taskModelAliasSchema = z.object({
++  alias: z.string().trim().min(1, 'Alias is required'),
++  plugin_key: z.string().min(1, 'Select a plugin'),
++  declared_model: z.string().min(1, 'Select a plugin model'),
++  enabled: z.boolean(),
++  remark: z.string(),
++})
++
++export type TaskModelAliasFormValues = z.infer<typeof taskModelAliasSchema>
+--- /dev/null
++++ b/web/src/features/task-model-aliases/types.ts
+@@ -0,0 +1,36 @@
++/*
++Copyright (C) 2023-2026 QuantumNous
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU Affero General Public License as
++published by the Free Software Foundation, either version 3 of the
++License, or (at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
++GNU Affero General Public License for more details.
++
++You should have received a copy of the GNU Affero General Public License
