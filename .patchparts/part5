@@ -172,5 +172,5 @@ diff --git a/web/src/i18n/locales/ja.json b/web/src/i18n/locales/ja.json
 +    "Select a plugin model": "プラグインモデルを選択",
 +    "Alias is required": "エイリアスは必須です",
 +    "No model aliases yet": "モデルエイリアスはまだありません",
-+    "Add a local model name bound to a task plugin model, then map it to the upstream model name in the channel.": "タスクプラグインのモデルにバインドしたローカルモデル名を追加し、チャンネルで上流モデル名にマッピングしてください。",
++    "Add a local model name bound to a task plugin model, then map it to the upstream model name in the channel.": "タスクプラグインのモデルにバインドしたローカルモデル名を追加し、チャネルで上流モデル名にマッピングしてください。",
 +    "Edit {{alias}}": "{{alias}} を編集",
