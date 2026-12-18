@@ -220,7 +220,7 @@ diff --git a/model/task_model_alias.go b/model/task_model_alias.go
 +		return target.Declared
 +	}
 +	return ""
-+}
+ }
  
  // followChannelModelMapping walks one channel's mapping the same way
 --- /dev/null
